@@ -6,5 +6,8 @@
 # 数据文件不追踪（运行时生成）
 .rebel/state.json
 .rebel/health-trends.json
+.rebel/modules.yaml
 .rebel/audit-history/
 .rebel/coup-history/
+.rebel/mcoup-history/
+.rebel/crow-history/

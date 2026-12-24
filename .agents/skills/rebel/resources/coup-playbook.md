@@ -1,196 +1,138 @@
 # 叛逆者政变执行手册 (Coup Playbook)
 
-本文件定义了政变从提案到执行的完整流程和最佳实践。
+本手册定义政变从触发、提案编写、级联分析到审批执行与复盘的完整操作规范。所有代码与配置修改必须严格遵守**提案审批制**。
 
-## 一、政变触发条件
+---
 
-### 自动触发 (危机等级 L3+)
+## 一、触发条件与政变类型
 
-| 条件 | 触发维度 | 紧急度 |
-|------|----------|--------|
-| 架构健康度 < 40 | 架构 | 高 |
-| 代码质量 < 40 | 代码 | 高 |
-| 安全漏洞发现 | 非功能性 | 紧急 |
-| 目标严重偏移（>60%任务偏离） | 架构 | 高 |
-| 多维度同时 < 60 | 跨维度 | 高 |
-| 核心功能不可用 | 代码 | 紧急 |
+### 1.1 触发矩阵
+| 场景 | 触发条件 | 级别 | 动作 |
+|---|---|---|---|
+| 单模块危机 | 任一基础维度 `< 40` 或专属维度 `< 30` | L3 | 自动生成**模块政变**（含级联审视） |
+| 安全/数据危机 | 确认安全漏洞、数据丢失风险或核心功能不可用 | L4 | 立即生成**紧急模块政变** |
+| 多模块危机 | `≥ 2` 个模块同时处于 L3/L4，或目标偏移 >60% | L3+ | 自动升级为**全局政变** |
+| 手动触发 | 用户执行 `/rebel --coup` 或明确要求重审方向 | — | 生成**全局政变提案** |
 
-### 手动触发
+### 1.2 五种政变提案类型
+| `type` | 适用场景 | 典型行动 |
+|---|---|---|
+| `goal_realignment` | 目标严重偏移 | 校准核心目标声明，清理或隔离偏离代码 |
+| `memory_repair` | 记忆/文档与代码矛盾 | 标记过时条目，更新错误说明，补齐缺失上下文 |
+| `architecture_adjustment` | 模块腐化、循环依赖 | 拆分上帝模块、理顺依赖方向、抽离公共接口 |
+| `process_correction` | 编码与提交流程松懈 | 恢复 linter/CI 校验、对齐规范文档 |
+| `tech_debt_clearance` | FIXME/HACK 堆积、缺测试 | 分批清算高危债务、替换临时方案、补全回归测试 |
 
-- 用户执行 `/rebel --coup`
-- 用户明确表示"需要重新审视方向"
+---
 
-### 模块级政变触发 (v2.0 新增)
+## 二、级联审视（模块政变必填）
 
-模块政变是 v2.0 的核心变革——每个模块可以独立触发政变，不影响其他模块。
+触发模块政变时，在生成提案前必须对直接上下游（深度 = 1）做快速影响评估：
+1. 从 `.rebel/modules.yaml` 读取该模块的 `depended_by`（消费者）与 `dependencies`（提供者）。
+2. **消费者检查**：本次模块内改动是否破坏对外接口/数据格式？给出影响等级（`high/medium/low`）与适配建议。
+3. **提供者检查**：修复本模块是否依赖上游配合改动？记录依赖约束。
+4. 汇总受影响模块清单，写入提案的 `cascade_impact`。
 
-| 条件 | 触发级别 | 行为 |
-|------|----------|------|
-| 模块任一基础维度 < 40 | L3 | 生成模块政变提案 |
-| 模块专属维度 < 30 | L3 | 生成模块政变提案 |
-| 模块内安全漏洞 | L4 | 紧急模块政变 |
-| ≥2个模块同时 L3+ | — | 自动升级为全局政变 |
+---
 
-模块政变与全局政变的区别：
-- **模块政变**：提案范围限定在模块目录内 + 级联影响报告
-- **全局政变**：提案可跨模块，统筹多个模块的问题
-- **级联审视**：模块政变自动触发依赖该模块的其他模块审视，生成级联影响分析
+## 三、提案编写规范与 YAML 模板
 
-### 手动触发
+### 3.1 质量底线
+- **证据先行**：每条诊断必须附 2–5 条具体证据（`文件路径:行号`、`commit hash` 或统计指标），拒绝"感觉方向不对"类模糊描述。
+- **行动可执行**：每条 `actions` 必须具体到文件、模块或命令，按 `critical > high > medium > low` 排序。
 
-## 二、政变提案编写指南
-
-### 诊断部分 (Diagnosis)
-
-每个诊断项必须包含:
-
-1. **维度**: 明确指出问题所属维度
-2. **严重度**: high 或 critical（L3/L4 级别才进入政变）
-3. **描述**: 用具体的技术语言描述问题，避免模糊表述
-4. **证据**: 列出 2-5 条具体证据（文件路径、代码行号、数据指标）
-
-好的诊断:
+### 3.2 模块政变提案模板（单模块 L3/L4）
 ```yaml
-- dimension: "architecture_health"
-  severity: "critical"
-  description: "项目核心目标在过去15次交互中发生严重偏移，从'构建实时聊天系统'偏移到'构建通用工具库'，60%的近期提交与核心目标无关"
-  evidence:
-    - "commit abc123: 新增通用JSON解析工具，与聊天系统无关"
-    - "commit def456: 重构了日志模块，但聊天核心功能仍有3个已知bug未修复"
-    - "src/utils/ 目录下7个文件中有5个是通用工具而非聊天相关"
+module_coup_proposal:
+  id: "mcoup-<module>-YYYY-MM-DD-01"
+  target_module: "<module_id>"
+  module_crisis_level: 3 # 3 或 4
+  timestamp: "<ISO 8601>"
+
+  diagnosis:
+    base_dimensions: { architecture_health: 0, code_quality: 0, process_compliance: 0, non_functional: 0 }
+    extra_dimensions: [{ name: "<name>", score: 0 }]
+    specific_issues:
+      - severity: "critical" # critical | high
+        dimension: "<dimension>"
+        description: "<具体技术诊断>"
+        evidence: ["<path:line>", "<指标或 commit>"]
+
+  cascade_impact:
+    consumers: [{ module: "<id>", impact: "high|medium|low", reason: "<原因>", suggested_action: "<适配建议>" }]
+    providers: [{ module: "<id>", impact: "high|medium|low", reason: "<原因>" }]
+
+  proposals:
+    - id: "p1"
+      type: "architecture_adjustment"
+      scope: "module_only"
+      description: "<调整方案>"
+      actions: ["<具体操作1>", "<具体操作2>"]
+      cascade_actions: [{ module: "<消费者>", action: "<适配操作>" }]
+      priority: "critical"
+      estimated_effort: "<工时估算>"
 ```
 
-差的诊断:
+### 3.3 全局政变提案模板（多模块 L3+ 或 `--coup`）
 ```yaml
-- dimension: "architecture_health"
-  severity: "high"
-  description: "项目方向可能有些偏移"
-  evidence:
-    - "感觉最近做的事情不太对"
+rebel_coup_proposal:
+  id: "coup-YYYY-MM-DD-01"
+  crisis_level: 3 # 3 或 4
+  timestamp: "<ISO 8601>"
+
+  diagnosis:
+    - dimension: "<dimension>"
+      severity: "critical"
+      description: "<跨模块问题诊断>"
+      evidence: ["<证据1>", "<证据2>"]
+
+  impact:
+    affected_modules: ["<module_a>", "<module_b>"]
+    risk_if_ignored: "<忽视后果>"
+    estimated_fix_effort: "low|medium|high"
+
+  proposals:
+    - id: "p1"
+      type: "goal_realignment"
+      description: "<统筹方案>"
+      actions: ["<行动1>", "<行动2>"]
+      priority: "critical"
+      estimated_impact: "<预期改善>"
 ```
 
-### 方案部分 (Proposals)
+---
 
-每个提案必须满足:
+## 四、展示、审批与执行清单
 
-1. **类型明确**: 属于5种政变类型之一
-2. **行动具体**: 每个 action 都可直接执行
-3. **优先级排序**: critical > high > medium > low
-4. **影响可评估**: 说明预期效果
+### 4.1 展示与审批
+按 **问题全景 → 证据诊断 → 提案方案 → 影响评估** 顺序展示，并明确给出 4 个选项由用户决定：
+- `全部批准`（`approve_all`）
+- `选择性批准`（`approve_selective`，如“批准 p1、p3，跳过 p2”）
+- `修改后批准`（`modify_and_approve`）
+- `全部否决`（`reject_all`，接受决策并保留历史记录）
 
-### 提案分类规则
+### 4.2 执行检查清单
+- **执行前**：确认用户已明确批准具体提案 ID；按优先级排序；确认 git 工作区状态可回滚。
+- **执行中**：仅改动获批提案范围内的代码；每完成一项即跑测试/验证；不做顺手搭车重构。
+- **执行后**：验证整体效果；更新 `.rebel/state.json`；将复盘写入 `.rebel/mcoup-history/` 或 `.rebel/coup-history/`。
 
-| 类型 | 何时使用 | 典型行动 |
-|------|----------|----------|
-| goal_realignment | 目标偏移严重 | 更新项目记忆中的目标声明，标记偏离任务 |
-| memory_repair | 记忆过时/矛盾 | 删除过时记忆，更新错误记忆，创建缺失记忆 |
-| architecture_adjustment | 架构腐化 | 重构模块边界，调整依赖关系，提取公共逻辑 |
-| process_correction | 规范被忽视 | 恢复 linting 规则，重建 CI 检查，更新规范文档 |
-| tech_debt_clearance | 债务积累过多 | 处理 FIXME，替换临时方案，补充测试 |
-
-## 三、提案展示策略
-
-### 展示顺序
-
-1. 先展示**问题全景**（让用户感受到紧迫性）
-2. 再展示**具体诊断**（用证据说服）
-3. 然后展示**提案方案**（给出解决路径）
-4. 最后展示**影响评估**（帮助用户决策）
-
-### 展示原则
-
-- **数据先行**: 每个结论都有数据支撑
-- **对比鲜明**: 展示当前状态 vs 理想状态
-- **紧迫但不恐慌**: 客观呈现问题，不夸大也不淡化
-- **选择权归用户**: 提供选项，但不替用户做决定
-
-## 四、政变执行检查清单
-
-### 执行前:
-
-- [ ] 用户已明确批准提案（全部或部分）
-- [ ] 理解每个被批准提案的具体行动
-- [ ] 确认执行顺序（按优先级）
-- [ ] 备份当前状态（确保可回滚）
-
-### 执行中:
-
-- [ ] 按提案逐项执行
-- [ ] 每完成一项，验证变更效果
-- [ ] 保持变更最小化（不做超出提案范围的修改）
-- [ ] 实时更新执行进度
-
-### 执行后:
-
-- [ ] 验证所有变更按预期工作
-- [ ] 更新相关记忆和配置
-- [ ] 记录政变结果（成功/部分成功/失败）
-- [ ] 生成政变复盘报告
+---
 
 ## 五、政变复盘模板
 
 ```yaml
 coup_retrospective:
-  coup_id: "[政变ID]"
-  execution_time: "[执行时间]"
+  coup_id: "<提案ID>"
+  execution_time: "<ISO 8601>"
   outcome: "success|partial_success|failure"
-  
   executed_proposals:
     - id: "p1"
       status: "completed|failed|skipped"
-      actual_changes: "[实际变更描述]"
-      
+      actual_changes: "<实际改动摘要>"
   effectiveness_assessment:
-    before_score: [政变前综合健康指数]
-    after_score: [政变后综合健康指数]
-    improvement: [提升幅度]
-    
-  lessons_learned:
-    - "[经验教训1]"
-    - "[经验教训2]"
-    
-  future_prevention:
-    - "[预防措施1]"
-    - "[预防措施2]"
+    before_score: 0
+    after_score: 0
+    improvement: "+0"
+  lessons_learned: ["<经验教训>"]
+  future_prevention: ["<后续防复发机制>"]
 ```
-
-## 六、常见政变场景与最佳实践
-
-### 场景 1: 目标偏移政变
-
-**典型症状:**
-- 项目 README 描述的功能与实际代码不符
-- 最近多次提交都在做与核心目标无关的事
-- 用户对项目的描述已经发生变化
-
-**最佳实践:**
-1. 先回顾项目最初的目标声明
-2. 列出偏移的具体证据
-3. 提出新的目标声明（或恢复原始目标）
-4. 标记需要清理的偏离代码
-
-### 场景 2: 技术债务清算政变
-
-**典型症状:**
-- TODO/FIXME 数量超过 20
-- 多个 HACK/WORKAROUND 标记
-- 新功能开发越来越慢
-
-**最佳实践:**
-1. 按影响面和紧急度排序债务
-2. 分批处理，不要一次性重构所有
-3. 每批处理后运行测试确认无回归
-4. 建立防止债务再次积累的机制
-
-### 场景 3: 记忆修复政变
-
-**典型症状:**
-- Agent 基于过时记忆做出错误决策
-- 多条记忆相互矛盾
-- 记忆描述了不存在的功能
-
-**最佳实践:**
-1. 列出所有可疑记忆
-2. 逐条与实际代码交叉验证
-3. 标记需要更新/删除/创建的记忆
-4. 按影响面排序处理顺序
