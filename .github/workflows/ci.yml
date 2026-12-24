@@ -1,0 +1,52 @@
+name: Validate Rebel Skill
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required files and Skill references
+        run: |
+          for f in \
+            README.md \
+            AGENTS.md \
+            LICENSE \
+            CHANGELOG.md \
+            .rebel/config.yaml \
+            .qoder/settings.json \
+            .qoder/hooks/rebel-stop-hook.sh \
+            .agents/skills/rebel/SKILL.md \
+            .agents/skills/rebel/resources/audit-and-crow.md \
+            .agents/skills/rebel/resources/coup-playbook.md \
+            .agents/skills/rebel/resources/rebuild-playbook.md; do
+            test -f "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+
+      - name: Validate JSON and YAML syntax
+        run: |
+          jq empty .qoder/settings.json
+          ruby -ryaml -e 'YAML.load_file(".rebel/config.yaml")'
+
+      - name: Test rebel-stop-hook.sh
+        run: |
+          bash -n .qoder/hooks/rebel-stop-hook.sh
+          test -x .qoder/hooks/rebel-stop-hook.sh
+          TMPDIR=$(mktemp -d)
+          trap 'rm -rf "$TMPDIR"' EXIT
+          mkdir -p "$TMPDIR/.rebel"
+          printf '{"version":"2.2.0","task_counter":4,"standard_audit_interval":5,"crisis_level":0}\n' > "$TMPDIR/.rebel/state.json"
+          HOOK_ABS="$PWD/.qoder/hooks/rebel-stop-hook.sh"
+
+          (cd "$TMPDIR" && echo '{"stop_hook_active":true}' | "$HOOK_ABS")
+          test "$(jq -r '.task_counter' "$TMPDIR/.rebel/state.json")" = "4"
+
+          ERR=$(cd "$TMPDIR" && echo '{"stop_hook_active":false}' | "$HOOK_ABS" 2>&1 >/dev/null)
+          test "$(jq -r '.task_counter' "$TMPDIR/.rebel/state.json")" = "0"
+          test -n "$ERR"

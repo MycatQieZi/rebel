@@ -1,6 +1,10 @@
 # 叛逆者 + 🐦‍乌鸦 (Rebel + Crow)
 
-一个面向 AI 编码工作流的**项目自省与目标守护 Skill**（v2.1）。当主编码 Agent 忙着“把功能跑起来”时，它从外部审视项目的长期健康，用数据拆穿短期捷径，用最坏假设对抗 vibe coding 的乐观偏误。
+[![Version](https://img.shields.io/badge/version-v2.2.0-blue.svg)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/MycatQieZi/rebel/actions/workflows/ci.yml/badge.svg)](https://github.com/MycatQieZi/rebel/actions/workflows/ci.yml)
+
+一个面向 AI 编码工作流的**项目自省与目标守护 Skill**（v2.2）。当主编码 Agent 忙着“把功能跑起来”时，它从外部审视项目的长期健康，用数据拆穿短期捷径，用最坏假设对抗 vibe coding 的乐观偏误。
 
 - **叛逆者（The Rebel）**：按「架构健康度 / 代码质量 / 流程规范性 / 非功能性需求」对每个功能模块打分，追踪目标偏移，在危机时（L3/L4）提出可审批的**政变提案**，或在需要重塑路线时发起**改朝换代**。
 - **🐦‍乌鸦（The Crow）**：自动叠加在每次审视中的悲观主义子人格，专找未经测试的乐观假设、单点故障与级联爆炸半径，并给出可落地的防御措施与人天估算。
@@ -124,3 +128,11 @@
 - **调整四维权重**：修改 `assessment.dimensions.*.weight`（默认架构 30%、代码 25%、流程 20%、非功能 25%）。
 - **关闭乌鸦子人格**：将 `modular.pessimist.enabled` 设为 `false`。
 - **手动微调模块边界**：编辑首次审视后生成的 `.rebel/modules.yaml`，自定义模块路径、权重与专属维度。
+
+---
+
+## 更多信息
+
+- 变更记录：[CHANGELOG.md](CHANGELOG.md)
+- 参与贡献：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 开源协议：[MIT License](LICENSE)

@@ -1,8 +1,8 @@
 # Rebel Configuration - 叛逆者机制规则引擎配置
-# Version: 2.1.0
+# Version: 2.2.0
 
 rebel:
-  version: "2.1.0"
+  version: "2.2.0"
   name: "叛逆者 (The Rebel) + 乌鸦 (The Crow)"
   enabled: true
 

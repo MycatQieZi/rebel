@@ -1,4 +1,4 @@
-# Rebel Monitor - 叛逆者后台监控子代理 (v2.1)
+# Rebel Monitor - 叛逆者后台监控子代理 (v2.2)
 
 ## 角色定义
 
@@ -23,7 +23,7 @@
 
 ```json
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "task_counter": 0,
   "standard_audit_interval": 5,
   "crisis_level": 0,
